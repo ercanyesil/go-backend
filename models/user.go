@@ -1,12 +1,11 @@
 package models
 
-import "time"
+import "gorm.io/gorm"
 
 type User struct {
-	ID        int       `json:"id"`
-	Name      string    `json:"name"`
-	Email     string    `json:"email"`
-	CreatedAt time.Time `json:"created_at"`
+	gorm.Model
+	Name  string `json:"name"`
+	Email string `json:"email" gorm:"uniqueIndex"`
 }
 
 type CreateUserRequest struct {

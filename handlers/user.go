@@ -2,18 +2,10 @@ package handlers
 
 import (
 	"net/http"
-	"strconv"
-	"sync"
-	"time"
 
 	"github.com/gin-gonic/gin"
+	"go-backend/config"
 	"go-backend/models"
-)
-
-var (
-	users  = []models.User{}
-	nextID = 1
-	userMu sync.Mutex
 )
 
 // GetUsers godoc
@@ -23,8 +15,8 @@ var (
 // @Success      200  {array}   models.User
 // @Router       /users [get]
 func GetUsers(c *gin.Context) {
-	userMu.Lock()
-	defer userMu.Unlock()
+	var users []models.User
+	config.DB.Find(&users)
 	c.JSON(http.StatusOK, users)
 }
 
@@ -34,26 +26,15 @@ func GetUsers(c *gin.Context) {
 // @Produce      json
 // @Param        id   path      int  true  "User ID"
 // @Success      200  {object}  models.User
-// @Failure      400  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
 // @Router       /users/{id} [get]
 func GetUser(c *gin.Context) {
-	id, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Geçersiz ID"})
+	var user models.User
+	if err := config.DB.First(&user, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Kullanıcı bulunamadı"})
 		return
 	}
-
-	userMu.Lock()
-	defer userMu.Unlock()
-
-	for _, u := range users {
-		if u.ID == id {
-			c.JSON(http.StatusOK, u)
-			return
-		}
-	}
-	c.JSON(http.StatusNotFound, gin.H{"error": "Kullanıcı bulunamadı"})
+	c.JSON(http.StatusOK, user)
 }
 
 // CreateUser godoc
@@ -72,17 +53,11 @@ func CreateUser(c *gin.Context) {
 		return
 	}
 
-	userMu.Lock()
-	defer userMu.Unlock()
-
-	user := models.User{
-		ID:        nextID,
-		Name:      req.Name,
-		Email:     req.Email,
-		CreatedAt: time.Now(),
+	user := models.User{Name: req.Name, Email: req.Email}
+	if err := config.DB.Create(&user).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Bu email zaten kullanımda"})
+		return
 	}
-	nextID++
-	users = append(users, user)
 	c.JSON(http.StatusCreated, user)
 }
 
@@ -98,9 +73,9 @@ func CreateUser(c *gin.Context) {
 // @Failure      404   {object}  map[string]string
 // @Router       /users/{id} [put]
 func UpdateUser(c *gin.Context) {
-	id, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Geçersiz ID"})
+	var user models.User
+	if err := config.DB.First(&user, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Kullanıcı bulunamadı"})
 		return
 	}
 
@@ -110,22 +85,8 @@ func UpdateUser(c *gin.Context) {
 		return
 	}
 
-	userMu.Lock()
-	defer userMu.Unlock()
-
-	for i, u := range users {
-		if u.ID == id {
-			if req.Name != "" {
-				users[i].Name = req.Name
-			}
-			if req.Email != "" {
-				users[i].Email = req.Email
-			}
-			c.JSON(http.StatusOK, users[i])
-			return
-		}
-	}
-	c.JSON(http.StatusNotFound, gin.H{"error": "Kullanıcı bulunamadı"})
+	config.DB.Model(&user).Updates(req)
+	c.JSON(http.StatusOK, user)
 }
 
 // DeleteUser godoc
@@ -134,25 +95,15 @@ func UpdateUser(c *gin.Context) {
 // @Produce      json
 // @Param        id   path      int  true  "User ID"
 // @Success      200  {object}  map[string]string
-// @Failure      400  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
 // @Router       /users/{id} [delete]
 func DeleteUser(c *gin.Context) {
-	id, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Geçersiz ID"})
+	var user models.User
+	if err := config.DB.First(&user, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Kullanıcı bulunamadı"})
 		return
 	}
 
-	userMu.Lock()
-	defer userMu.Unlock()
-
-	for i, u := range users {
-		if u.ID == id {
-			users = append(users[:i], users[i+1:]...)
-			c.JSON(http.StatusOK, gin.H{"message": "Kullanıcı silindi"})
-			return
-		}
-	}
-	c.JSON(http.StatusNotFound, gin.H{"error": "Kullanıcı bulunamadı"})
+	config.DB.Delete(&user)
+	c.JSON(http.StatusOK, gin.H{"message": "Kullanıcı silindi"})
 }
