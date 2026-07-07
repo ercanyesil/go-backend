@@ -5,6 +5,10 @@ package main
 // @description     Go + Gin ile yazılmış örnek REST API
 // @host            localhost:8080
 // @BasePath        /api/v1
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Bearer <token> formatında giriniz
 
 import (
 	"log"
@@ -23,7 +27,6 @@ func main() {
 
 	config.ConnectDatabase()
 
-	// Tabloyu otomatik oluştur / güncelle
 	config.DB.AutoMigrate(&models.User{})
 
 	r := routes.SetupRouter()

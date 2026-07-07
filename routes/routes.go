@@ -2,6 +2,7 @@ package routes
 
 import (
 	"go-backend/handlers"
+	"go-backend/middleware"
 
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
@@ -18,12 +19,23 @@ func SetupRouter() *gin.Engine {
 	{
 		api.GET("/health", handlers.HealthCheck)
 
-		// Users CRUD
-		api.GET("/users", handlers.GetUsers)
-		api.GET("/users/:id", handlers.GetUser)
-		api.POST("/users", handlers.CreateUser)
-		api.PUT("/users/:id", handlers.UpdateUser)
-		api.DELETE("/users/:id", handlers.DeleteUser)
+		// Auth (herkese açık)
+		auth := api.Group("/Auth")
+		{
+			auth.POST("/Register", handlers.Register)
+			auth.POST("/Login", handlers.Login)
+		}
+
+		// Users CRUD (token gerekli)
+		users := api.Group("/Users")
+		users.Use(middleware.AuthRequired())
+		{
+			users.GET("", handlers.GetUsers)
+			users.GET("/:id", handlers.GetUser)
+			users.POST("", handlers.CreateUser)
+			users.PUT("/:id", handlers.UpdateUser)
+			users.DELETE("/:id", handlers.DeleteUser)
+		}
 	}
 
 	return r

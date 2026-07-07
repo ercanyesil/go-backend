@@ -1,5 +1,13 @@
 basePath: /api/v1
 definitions:
+  gorm.DeletedAt:
+    properties:
+      time:
+        type: string
+      valid:
+        description: Valid is true if Time is not NULL
+        type: boolean
+    type: object
   models.CreateUserRequest:
     properties:
       email:
@@ -10,6 +18,35 @@ definitions:
     - email
     - name
     type: object
+  models.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  models.RegisterRequest:
+    properties:
+      email:
+        type: string
+      name:
+        type: string
+      password:
+        minLength: 6
+        type: string
+    required:
+    - email
+    - name
+    - password
+    type: object
+  models.TokenResponse:
+    properties:
+      token:
+        type: string
+    type: object
   models.UpdateUserRequest:
     properties:
       email:
@@ -19,13 +56,17 @@ definitions:
     type: object
   models.User:
     properties:
-      created_at:
+      createdAt:
         type: string
+      deletedAt:
+        $ref: '#/definitions/gorm.DeletedAt'
       email:
         type: string
       id:
         type: integer
       name:
+        type: string
+      updatedAt:
         type: string
     type: object
 host: localhost:8080
@@ -35,7 +76,59 @@ info:
   title: Go Backend API
   version: "1.0"
 paths:
-  /users:
+  /Auth/Login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ' '
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TokenResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      tags:
+      - Auth
+  /Auth/Register:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ' '
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.TokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      tags:
+      - Auth
+  /Users:
     get:
       produces:
       - application/json
@@ -46,16 +139,17 @@ paths:
             items:
               $ref: '#/definitions/models.User'
             type: array
-      summary: Tüm kullanıcıları listele
+      security:
+      - BearerAuth: []
       tags:
-      - users
+      - Users
     post:
       consumes:
       - application/json
       parameters:
-      - description: Kullanıcı bilgileri
+      - description: ' '
         in: body
-        name: user
+        name: request
         required: true
         schema:
           $ref: '#/definitions/models.CreateUserRequest'
@@ -72,10 +166,11 @@ paths:
             additionalProperties:
               type: string
             type: object
-      summary: Kullanıcı oluştur
+      security:
+      - BearerAuth: []
       tags:
-      - users
-  /users/{id}:
+      - Users
+  /Users/{id}:
     delete:
       parameters:
       - description: User ID
@@ -92,21 +187,16 @@ paths:
             additionalProperties:
               type: string
             type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
         "404":
           description: Not Found
           schema:
             additionalProperties:
               type: string
             type: object
-      summary: Kullanıcı sil
+      security:
+      - BearerAuth: []
       tags:
-      - users
+      - Users
     get:
       parameters:
       - description: User ID
@@ -121,21 +211,16 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/models.User'
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
         "404":
           description: Not Found
           schema:
             additionalProperties:
               type: string
             type: object
-      summary: Kullanıcı getir
+      security:
+      - BearerAuth: []
       tags:
-      - users
+      - Users
     put:
       consumes:
       - application/json
@@ -145,9 +230,9 @@ paths:
         name: id
         required: true
         type: integer
-      - description: Güncellenecek bilgiler
+      - description: ' '
         in: body
-        name: user
+        name: request
         required: true
         schema:
           $ref: '#/definitions/models.UpdateUserRequest'
@@ -170,7 +255,14 @@ paths:
             additionalProperties:
               type: string
             type: object
-      summary: Kullanıcı güncelle
+      security:
+      - BearerAuth: []
       tags:
-      - users
+      - Users
+securityDefinitions:
+  BearerAuth:
+    description: Bearer <token> formatında giriniz
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"
